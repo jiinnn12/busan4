@@ -38,7 +38,7 @@ canvas{display:block;width:100%;height:auto;cursor:crosshair;border:1px solid #4
 <section id="game" class="hidden">
  <div class="scorebar"><div class="teal"><small>나의 팀 · 배달 점수</small><strong id="blue">0</strong></div><div><small id="rlabel">ROUND 1</small><strong id="series">0 : 0</strong><small id="timer">65초</small></div><div class="coral"><small>AI 팀 · 배달 점수</small><strong id="red">0</strong></div></div>
  <div class="layout"><main><canvas id="gameCanvas" width="900" height="540" tabindex="0"></canvas>
- <div class="controls"><button id="power" class="primary">E · 특수 능력</button><button id="deliver">F · 배달</button><button id="pulseBtn">펄스 발사 ↗</button><button id="bombBtn" class="primary" style="background:#ff8a5c">Space · 폭탄 💣</button><button id="mute">🔊 소리</button><button id="beaconBtn">G · 축제 비콘</button><button data-m="0,-1">↑</button><button data-m="-1,0">←</button><button data-m="0,1">↓</button><button data-m="1,0">→</button><button id="pause">일시정지</button><span>WASD / 방향키 이동 · 마우스 조준 + 클릭 · E 능력 · F 배달 · G 축제 비콘 · Space/우클릭 폭탄(AI 기절)</span></div><div id="status" class="status"></div><div class="beacon-info" id="beaconStatus"></div></main>
+ <div class="controls"><button id="power" class="primary">E · 특수 능력</button><button id="deliver">F · 배달</button><button id="pulseBtn">펄스 발사 ↗</button><button id="bombBtn" class="primary" style="background:#ff8a5c">B / Space · 폭탄 💣</button><button id="mute">🔊 소리</button><button id="beaconBtn">G · 축제 비콘</button><button data-m="0,-1">↑</button><button data-m="-1,0">←</button><button data-m="0,1">↓</button><button data-m="1,0">→</button><button id="pause">일시정지</button><span>WASD / 방향키 이동 · 마우스 조준 + 클릭 · E 능력 · F 배달 · G 축제 비콘 · B·Space·우클릭 폭탄(AI 기절)</span></div><div id="status" class="status"></div><div class="beacon-info" id="beaconStatus"></div></main>
  <aside class="panel"><h3 class="map-name" id="mapName"></h3><p class="desc" id="mapInfo"></p><div class="stat"><span>에너지</span><strong id="energy"></strong></div><div class="meter"><i id="energyBar"></i></div>
  <div class="stat"><span>펄스 충전</span><strong id="pulseStatus"></strong></div><div class="stat"><span>폭탄 💣</span><strong id="bombStatus"></strong></div><div class="stat"><span>보호막</span><strong id="shield"></strong></div><div class="stat"><span>보유 음식 (최대 3개)</span><strong id="bagCount"></strong></div><div class="inventory" id="inventory"></div>
  <div class="flash"><img id="factPicture" class="factpic hidden" alt="획득한 부산 음식"><strong id="factTitle">부산 음식 탐험 노트</strong><div id="foodFact">음식 표적을 클릭해 펄스를 맞히면 획득하고, 음식별 효과와 정보가 나타납니다.</div></div><div class="stat"><span>특수 능력</span><strong id="powerStatus"></strong></div><p class="desc" id="abilityDesc"></p>
@@ -104,7 +104,7 @@ const sfx={
  throwBomb:()=>{snd(520,.22,'triangle',.06,-300);noise(.18,.05,2500)},
  fuse:()=>snd(1500+Math.random()*500,.04,'square',.012),
  boom:()=>{noise(.8,.35,700);noise(.3,.2,3000);snd(120,.7,'sine',.28,-85);snd(70,.9,'sawtooth',.1,-35)},
- stun:()=>{[880,740,620,520].forEach((f,i)=>snd(f,.13,'triangle',.06,0,.12+i*.09))},
+ bombHit:()=>{noise(.12,.3,4000);snd(1200,.1,'square',.07,-700);snd(880,.14,'triangle',.07,0,.06);snd(1320,.16,'triangle',.06,0,.14)},stun:()=>{[880,740,620,520].forEach((f,i)=>snd(f,.13,'triangle',.06,0,.12+i*.09))},
  deny:()=>snd(180,.12,'square',.03),
  ready:()=>{snd(600,.08,'sine',.04);snd(900,.1,'sine',.04,0,.07)}
 };
@@ -122,16 +122,16 @@ function fireBomb(){
 function explodeBomb(x,y){
  booms.push({x,y,life:.6,max:.6});burst(x,y);sfx.boom();
  let n=0;
- rivals.forEach(b=>{if(Math.hypot(b.x-x,b.y-y)<BOMB.radius+b.r){b.stun=BOMB.stun;b.bag=0;b.target=null;b.route=[];b.think=.3;n++}});
- if(n){sfx.stun();$('status').textContent='폭탄 명중! AI '+n+'명 기절 빰바밤 😵 ('+BOMB.stun+'초, 들고 있던 음식도 떨어뜨렸어요)'}
+ rivals.forEach(b=>{if(Math.hypot(b.x-x,b.y-y)<BOMB.radius+b.r){b.stun=BOMB.stun;b.bag=0;b.target=null;b.route=[];b.think=.3;n++;hitTexts.push({x:b.x,y:b.y-24,life:1.1})}});
+ if(n){sfx.bombHit();sfx.stun();$('status').textContent='폭탄 명중! AI '+n+'명 기절 빰바밤 😵 ('+BOMB.stun+'초, 들고 있던 음식도 떨어뜨렸어요)'}
  else $('status').textContent='폭탄이 빗나갔어요. AI 가까이에서 터뜨려 보세요!';
 }
-let sparks=[];
+let sparks=[],hitTexts=[];
 function burst(x,y){for(let i=0;i<26;i++){const a=Math.random()*6.283,v=80+Math.random()*220;sparks.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.5+Math.random()*.4})}}
 function bombStep(dt){
  const was=bombCD;bombCD=Math.max(0,bombCD-dt);if(was>0&&bombCD===0)sfx.ready();
  for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.life-=dt;s.x+=s.vx*dt;s.y+=s.vy*dt;s.vx*=.93;s.vy*=.93;if(s.life<=0)sparks.splice(i,1)}
- for(let i=booms.length-1;i>=0;i--){booms[i].life-=dt;if(booms[i].life<=0)booms.splice(i,1)}
+ for(let i=hitTexts.length-1;i>=0;i--){hitTexts[i].life-=dt;hitTexts[i].y-=40*dt;if(hitTexts[i].life<=0)hitTexts.splice(i,1)}for(let i=booms.length-1;i>=0;i--){booms[i].life-=dt;if(booms[i].life<=0)booms.splice(i,1)}
  for(let i=bombs.length-1;i>=0;i--){
   const b=bombs[i];b.life-=dt;b.spin+=dt*14;b.tick-=dt;if(b.tick<=0){sfx.fuse();b.tick=.09}
   let boom=false;const steps=Math.max(1,Math.ceil(BOMB.speed*dt/6));
@@ -144,6 +144,7 @@ function bombStep(dt){
  }
 }
 function drawBombs(){
+ for(const t of hitTexts){ctx.globalAlpha=Math.min(1,t.life*1.5);ctx.textAlign='center';ctx.font='900 26px system-ui';ctx.lineWidth=5;ctx.strokeStyle='#5a1408';ctx.strokeText('HIT! 명중',t.x,t.y);ctx.fillStyle='#ffe27a';ctx.fillText('HIT! 명중',t.x,t.y);ctx.globalAlpha=1}
  for(const s of sparks){ctx.globalAlpha=Math.max(0,s.life*1.6);ctx.fillStyle='#ffb347';ctx.beginPath();ctx.arc(s.x,s.y,3,0,7);ctx.fill()}ctx.globalAlpha=1;
  for(const e of booms){const t=1-e.life/e.max,r=BOMB.radius*(.25+.75*t);ctx.globalAlpha=Math.max(0,e.life/e.max);const g=ctx.createRadialGradient(e.x,e.y,4,e.x,e.y,r);g.addColorStop(0,'#fff6c8');g.addColorStop(.45,'#ff9a3c');g.addColorStop(1,'rgba(255,70,30,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(e.x,e.y,r,0,7);ctx.fill();ctx.strokeStyle='#ffd27a';ctx.lineWidth=3;ctx.beginPath();ctx.arc(e.x,e.y,r,0,7);ctx.stroke();ctx.globalAlpha=1}
  for(const b of bombs){ctx.save();ctx.translate(b.x,b.y);ctx.fillStyle='#1b1f24';ctx.strokeStyle='#ff8a5c';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,8,0,7);ctx.fill();ctx.stroke();ctx.rotate(b.spin);ctx.strokeStyle='#d8c08a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(3,-13);ctx.stroke();ctx.fillStyle=Math.random()<.5?'#ffe27a':'#ff7a3c';ctx.beginPath();ctx.arc(3,-13,3,0,7);ctx.fill();ctx.restore()}
@@ -164,7 +165,7 @@ function circleRectCollide(cx,cy,cr,rx,ry,rw,rh){let x=Math.max(rx,Math.min(cx,r
 function blocked(x,y,r=14){return x<r||x>W-r||y<r||y>H-r||walls.some(w=>circleRectCollide(x,y,r,...w))}
 function resolveWalls(ent,dx,dy){let x=ent.x+dx,y=ent.y+dy;if(!blocked(x,ent.y,ent.r))ent.x=x;if(!blocked(ent.x,y,ent.r))ent.y=y}
 function safePoint(pos){if(!blocked(...pos,15))return pos;for(let step=20;step<300;step+=20)for(let [dx,dy] of [[step,0],[-step,0],[0,step],[0,-step],[step,step],[-step,-step]])if(!blocked(pos[0]+dx,pos[1]+dy,15))return [pos[0]+dx,pos[1]+dy];return [80,270]}
-function resetRound(){walls=maps[m].walls;player={x:65,y:270,r:14,speed:235,energy:100,shield:0,bag:[],cd:0,speedUp:0,team:0,scan:0,range:0};rivals=[{x:842,y:270,r:12,bag:0,target:null,wait:0,route:[],think:0},{x:842,y:55,r:12,bag:0,target:null,wait:0,route:[],think:.3}];rivals.forEach(r=>{r.stun=0});bombs=[];booms=[];sparks=[];bombCD=0;foods=foodSpots.map((p,i)=>{let q=safePoint(p);return {x:q[0],y:q[1],i,respawn:0}});state='playing';reading=false;$('learnOverlay').classList.add('hidden');festival=null;festivalUsed=false;lastFood=-1;roundTime=65;points=[0,0];keys={};pulses=[];shotCD=0;mouse={x:450,y:270,active:false};mark=null;aiming=false;delivery=0;pressDeliver=false;paused=false;lastTime=0;lastFact='마우스로 음식 표적을 조준하고 클릭하세요.';show('game');$('pause').textContent='일시정지';$('mapName').textContent=maps[m].name;$('mapInfo').textContent=maps[m].info;$('abilityDesc').textContent=heroes[h][4]+': '+heroes[h][5];$('status').textContent='펄스로 음식 표적을 활성화한 후 A 또는 B 배달 구역으로 이동하세요.';updateUI();draw();canvas.focus()}
+function resetRound(){walls=maps[m].walls;player={x:65,y:270,r:14,speed:235,energy:100,shield:0,bag:[],cd:0,speedUp:0,team:0,scan:0,range:0};rivals=[{x:842,y:270,r:12,bag:0,target:null,wait:0,route:[],think:0},{x:842,y:55,r:12,bag:0,target:null,wait:0,route:[],think:.3}];rivals.forEach(r=>{r.stun=0});bombs=[];booms=[];sparks=[];hitTexts=[];bombCD=0;foods=foodSpots.map((p,i)=>{let q=safePoint(p);return {x:q[0],y:q[1],i,respawn:0}});state='playing';reading=false;$('learnOverlay').classList.add('hidden');festival=null;festivalUsed=false;lastFood=-1;roundTime=65;points=[0,0];keys={};pulses=[];shotCD=0;mouse={x:450,y:270,active:false};mark=null;aiming=false;delivery=0;pressDeliver=false;paused=false;lastTime=0;lastFact='마우스로 음식 표적을 조준하고 클릭하세요.';show('game');$('pause').textContent='일시정지';$('mapName').textContent=maps[m].name;$('mapInfo').textContent=maps[m].info;$('abilityDesc').textContent=heroes[h][4]+': '+heroes[h][5];$('status').textContent='펄스로 음식 표적을 활성화한 후 A 또는 B 배달 구역으로 이동하세요.';updateUI();draw();canvas.focus()}
 function brief(){state='briefing';$('briefMap').textContent=maps[m].name+' · '+maps[m].sub+' / 캐릭터 '+heroes[h][0];show('briefing')}
 function activateFestival(){
  if(state!=='playing'||paused||reading||festivalUsed||festival)return;
@@ -270,7 +271,7 @@ function loop(now){requestAnimationFrame(loop);let dt=lastTime?Math.min((now-las
 function pointer(e){const rect=canvas.getBoundingClientRect();mouse.x=(e.clientX-rect.left)*W/rect.width;mouse.y=(e.clientY-rect.top)*H/rect.height;mouse.active=true}
  canvas.addEventListener('pointermove',pointer);canvas.addEventListener('pointerleave',()=>{mouse.active=false});canvas.addEventListener('contextmenu',e=>{e.preventDefault();pointer(e);fireBomb()});window.addEventListener('pointerdown',ensureAudio);window.addEventListener('keydown',ensureAudio);canvas.addEventListener('pointerdown',e=>{if(e.button!==0)return;pointer(e);canvas.focus();firePulse()});
  $('pulseBtn').onclick=()=>{firePulse();canvas.focus()};
- window.addEventListener('keydown',e=>{if(state!=='playing'||reading)return;if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyE','KeyF','KeyG','ShiftLeft','Space'].includes(e.code)){e.preventDefault();keys[e.code]=true;if((e.code==='KeyE'||e.code==='ShiftLeft')&&!e.repeat)power();if(e.code==='KeyG'&&!e.repeat)activateFestival();if(e.code==='Space'&&!e.repeat)fireBomb()}});window.addEventListener('keyup',e=>keys[e.code]=false);window.addEventListener('blur',()=>{keys={}});
+ window.addEventListener('keydown',e=>{if(state!=='playing'||reading)return;if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyE','KeyF','KeyG','KeyB','ShiftLeft','Space'].includes(e.code)){e.preventDefault();keys[e.code]=true;if((e.code==='KeyE'||e.code==='ShiftLeft')&&!e.repeat)power();if(e.code==='KeyG'&&!e.repeat)activateFestival();if((e.code==='Space'||e.code==='KeyB')&&!e.repeat)fireBomb()}});window.addEventListener('keyup',e=>keys[e.code]=false);window.addEventListener('blur',()=>{keys={}});
 $('learnContinue').onclick=resumeFood;$('bombBtn').onclick=()=>{fireBomb();canvas.focus()};$('mute').onclick=()=>{muted=!muted;ensureAudio();$('mute').textContent=muted?'🔇 소리 꺼짐':'🔊 소리';canvas.focus()};$('start').onclick=brief;$('launch').onclick=begin;$('beaconBtn').onclick=()=>{activateFestival();canvas.focus()};$('power').onclick=()=>{power();canvas.focus()};$('deliver').onclick=()=>{deliver();canvas.focus()};$('pause').onclick=()=>{if(reading)return;paused=!paused;keys={};$('pause').textContent=paused?'계속하기':'일시정지';draw();updateUI();canvas.focus()};
 document.querySelectorAll('[data-m]').forEach(b=>{b.onclick=()=>{if(state==='playing'&&!paused&&!reading){let [dx,dy]=b.dataset.m.split(',').map(Number);resolveWalls(player,dx*28,dy*28);draw();updateUI()}}});
 $('home').onclick=$('back').onclick=()=>{state='lobby';keys={};show('lobby')};renderLobby();requestAnimationFrame(loop);
